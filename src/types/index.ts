@@ -213,5 +213,19 @@ export interface WeatherForecast3Day {
   days: WeatherDayForecast[];
 }
 
+export interface WhatsAppAlertDispatch {
+  id: string;
+  category: 'overconsumption' | 'anomaly' | 'test';
+  recipientNumber: string;
+  message: string;
+  sentAt: string;
+}
 
-
+export interface WhatsAppAlertConfig {
+  enabled: boolean;
+  phoneNumber: string;
+  notifyOnOverconsumption: boolean;
+  notifyOnDeviceAnomaly: boolean;
+  wattThreshold: number;
+  lastDispatch: WhatsAppAlertDispatch | null;
+}

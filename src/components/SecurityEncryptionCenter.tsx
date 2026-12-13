@@ -13,6 +13,7 @@ import {
   Terminal,
   ShieldAlert,
   ArrowRight,
+  MessageSquare,
 } from 'lucide-react';
 import {
   encryptTelemetryPayload,
@@ -20,13 +21,18 @@ import {
   EncryptionResult,
 } from '../utils/cryptoSim';
 import { soundFx } from '../utils/soundEffects';
+import { WhatsAppAlertConfig } from '../types';
 
 interface SecurityEncryptionCenterProps {
   onTriggerSuspiciousTest: () => void;
+  whatsappConfig?: WhatsAppAlertConfig;
+  onOpenWhatsAppSettings?: () => void;
 }
 
 export const SecurityEncryptionCenter: React.FC<SecurityEncryptionCenterProps> = ({
   onTriggerSuspiciousTest,
+  whatsappConfig,
+  onOpenWhatsAppSettings,
 }) => {
   const [plaintextInput, setPlaintextInput] = useState(
     JSON.stringify(
@@ -171,7 +177,20 @@ export const SecurityEncryptionCenter: React.FC<SecurityEncryptionCenterProps> =
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onOpenWhatsAppSettings && (
+              <button
+                onClick={onOpenWhatsAppSettings}
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs"
+              >
+                <MessageSquare className="w-4 h-4 text-emerald-100" />
+                <span>
+                  {whatsappConfig?.enabled && whatsappConfig.phoneNumber
+                    ? `WhatsApp Alert: ${whatsappConfig.phoneNumber}`
+                    : 'Atur Alert WhatsApp'}
+                </span>
+              </button>
+            )}
             <button
               onClick={onTriggerSuspiciousTest}
               className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-xs"

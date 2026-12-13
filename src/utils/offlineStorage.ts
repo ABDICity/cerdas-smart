@@ -22,8 +22,49 @@ export const STORAGE_KEYS = {
   FORECAST_24H: 'upic_offline_forecast_24h_v1',
   WEATHER_3DAY: 'upic_offline_weather_3day_v1',
   DAILY_TIP: 'upic_offline_daily_tip_v1',
+  AUTO_CSV_EXPORT: 'upic_offline_auto_csv_v1',
+  WHATSAPP_ALERTS: 'upic_offline_whatsapp_alerts_v1',
   META: 'upic_offline_meta_v1',
 } as const;
+
+export function normalizeIndonesianWhatsApp(raw: string): string {
+  const digits = raw.replace(/[^\d]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) {
+    return `62${digits.slice(1)}`;
+  }
+  if (digits.startsWith('62')) {
+    return digits;
+  }
+  if (digits.startsWith('8')) {
+    return `62${digits}`;
+  }
+  return digits;
+}
+
+export function isValidIndonesianWhatsApp(raw: string): boolean {
+  const normalized = normalizeIndonesianWhatsApp(raw);
+  return /^628\d{7,12}$/.test(normalized);
+}
+
+export function formatIndonesianWhatsAppDisplay(raw: string): string {
+  const normalized = normalizeIndonesianWhatsApp(raw);
+  if (!normalized) return '';
+  if (!normalized.startsWith('62')) return raw.trim();
+  const local = normalized.slice(2);
+  const part1 = local.slice(0, 3);
+  const part2 = local.slice(3, 7);
+  const part3 = local.slice(7);
+  return ['+62', [part1, part2, part3].filter(Boolean).join('-')].join(' ');
+}
+
+export interface AutoCsvExportConfig {
+  enabled: boolean;
+  frequency?: 'daily' | 'weekend' | 'saturday' | 'sunday';
+  exportTime: string;
+  lastExportDate: string | null;
+  lastExportLabel: string | null;
+}
 
 export interface PersistedTelemetryState {
   solar: SolarTelemetry;

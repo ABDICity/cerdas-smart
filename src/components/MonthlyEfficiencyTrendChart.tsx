@@ -31,6 +31,50 @@ interface MonthlyEfficiencyTrendChartProps {
   currentDailySavingsRp?: number;
 }
 
+export interface ThirtyDayHistoryRow {
+  day: number;
+  date: string;
+  score: number;
+  selfSufficiency: number;
+  savingsRp: number;
+  note: string;
+}
+
+export const build30DayEfficiencyHistory = (
+  currentDailySavingsRp = 21600
+): ThirtyDayHistoryRow[] => [
+  { day: 1, date: '06 Okt', score: 66, selfSufficiency: 52, savingsRp: 12500, note: 'Pola konvensional awal' },
+  { day: 2, date: '07 Okt', score: 68, selfSufficiency: 54, savingsRp: 13200, note: 'Mulai pemantauan UPIC' },
+  { day: 3, date: '08 Okt', score: 67, selfSufficiency: 53, savingsRp: 13000, note: 'AC masih di suhu 20°C' },
+  { day: 4, date: '09 Okt', score: 71, selfSufficiency: 58, savingsRp: 14500, note: 'Audit beban malam hari' },
+  { day: 5, date: '10 Okt', score: 74, selfSufficiency: 61, savingsRp: 15200, note: 'Mileston 1: Setpoint AC 25°C Eco diterapkan' },
+  { day: 6, date: '11 Okt', score: 75, selfSufficiency: 63, savingsRp: 15800, note: 'Penerangan LED otomatis musholla aktif' },
+  { day: 7, date: '12 Okt', score: 73, selfSufficiency: 60, savingsRp: 15000, note: 'Akhir pekan, beban kulkas terkendali' },
+  { day: 8, date: '13 Okt', score: 76, selfSufficiency: 65, savingsRp: 16400, note: 'Steker siaga dapur mulai dicabut berkala' },
+  { day: 9, date: '14 Okt', score: 78, selfSufficiency: 67, savingsRp: 17100, note: 'Keluarga mulai terbiasa adab anti-israf' },
+  { day: 10, date: '15 Okt', score: 79, selfSufficiency: 69, savingsRp: 17600, note: 'Evaluasi mingguan pertama' },
+  { day: 11, date: '16 Okt', score: 81, selfSufficiency: 71, savingsRp: 18200, note: 'Beban pompa air digeser ke siang' },
+  { day: 12, date: '17 Okt', score: 83, selfSufficiency: 75, savingsRp: 19100, note: 'Milestone 2: AI Shifting Pemanas Air ke Jam Surya' },
+  { day: 13, date: '18 Okt', score: 82, selfSufficiency: 73, savingsRp: 18800, note: 'Cuaca agak mendung, baterai ESS menutup defisit' },
+  { day: 14, date: '19 Okt', score: 84, selfSufficiency: 76, savingsRp: 19400, note: 'Swasembada siang hari menembus 80%' },
+  { day: 15, date: '20 Okt', score: 85, selfSufficiency: 77, savingsRp: 19800, note: 'Separuh bulan: Hemat Rp 245.000' },
+  { day: 16, date: '21 Okt', score: 84, selfSufficiency: 76, savingsRp: 19500, note: 'Stabilitas beban harian tercapai' },
+  { day: 17, date: '22 Okt', score: 86, selfSufficiency: 79, savingsRp: 20200, note: 'Proteksi vampire drain terpasang penuh' },
+  { day: 18, date: '23 Okt', score: 87, selfSufficiency: 80, savingsRp: 20600, note: 'Hari Jumat berkah: Shalat & doa kebersihan bumi' },
+  { day: 19, date: '24 Okt', score: 88, selfSufficiency: 82, savingsRp: 21000, note: 'Efisiensi inverter mencapai 97.6%' },
+  { day: 20, date: '25 Okt', score: 90, selfSufficiency: 85, savingsRp: 21900, note: 'Milestone 3: Pengisian EV 100% Surya Siang Hari' },
+  { day: 21, date: '26 Okt', score: 89, selfSufficiency: 83, savingsRp: 21500, note: 'Nir-polusi: Tanpa impor PLN di siang terik' },
+  { day: 22, date: '27 Okt', score: 91, selfSufficiency: 86, savingsRp: 22200, note: 'Penghematan menembus target harian Rp 22rb' },
+  { day: 23, date: '28 Okt', score: 90, selfSufficiency: 85, savingsRp: 22000, note: 'Konsistensi seluruh anggota keluarga' },
+  { day: 24, date: '29 Okt', score: 92, selfSufficiency: 87, savingsRp: 22600, note: 'Siklus baterai ESS terjaga di suhu dingin' },
+  { day: 25, date: '30 Okt', score: 91, selfSufficiency: 86, savingsRp: 22400, note: 'Cadangan darurat 30% selalu terkunci rapi' },
+  { day: 26, date: '31 Okt', score: 93, selfSufficiency: 88, savingsRp: 23100, note: 'Target bulanan Rp 650rb resmi terlampaui' },
+  { day: 27, date: '01 Nov', score: 92, selfSufficiency: 87, savingsRp: 22800, note: 'Awal bulan baru dengan kebiasaan istiqomah' },
+  { day: 28, date: '02 Nov', score: 94, selfSufficiency: 89, savingsRp: 23500, note: 'Milestone 4: Enkripsi Telemetri & Zero Israf' },
+  { day: 29, date: '03 Nov', score: 93, selfSufficiency: 88, savingsRp: 23200, note: 'Mitigasi beban puncak 100% mandiri baterai' },
+  { day: 30, date: '04 Nov', score: 94, selfSufficiency: 90, savingsRp: currentDailySavingsRp, note: 'Puncak Gaya Hidup Lestari Islami (Hari Ini)' },
+];
+
 export const MonthlyEfficiencyTrendChart: React.FC<MonthlyEfficiencyTrendChartProps> = ({
   currentDailySavingsRp = 21600,
 }) => {
@@ -38,38 +82,7 @@ export const MonthlyEfficiencyTrendChart: React.FC<MonthlyEfficiencyTrendChartPr
 
   // Realistic 30-day lifestyle change and energy efficiency history
   // Demonstrating gradual rise from conventional habits (~66%) to high Islamic eco-stewardship (~94%)
-  const rawHistoryData = [
-    { day: 1, date: '06 Okt', score: 66, selfSufficiency: 52, savingsRp: 12500, note: 'Pola konvensional awal' },
-    { day: 2, date: '07 Okt', score: 68, selfSufficiency: 54, savingsRp: 13200, note: 'Mulai pemantauan UPIC' },
-    { day: 3, date: '08 Okt', score: 67, selfSufficiency: 53, savingsRp: 13000, note: 'AC masih di suhu 20°C' },
-    { day: 4, date: '09 Okt', score: 71, selfSufficiency: 58, savingsRp: 14500, note: 'Audit beban malam hari' },
-    { day: 5, date: '10 Okt', score: 74, selfSufficiency: 61, savingsRp: 15200, note: '🌱 Mileston 1: Setpoint AC 25°C Eco diterapkan' },
-    { day: 6, date: '11 Okt', score: 75, selfSufficiency: 63, savingsRp: 15800, note: 'Penerangan LED otomatis musholla aktif' },
-    { day: 7, date: '12 Okt', score: 73, selfSufficiency: 60, savingsRp: 15000, note: 'Akhir pekan, beban kulkas terkendali' },
-    { day: 8, date: '13 Okt', score: 76, selfSufficiency: 65, savingsRp: 16400, note: 'Steker siaga dapur mulai dicabut berkala' },
-    { day: 9, date: '14 Okt', score: 78, selfSufficiency: 67, savingsRp: 17100, note: 'Keluarga mulai terbiasa adab anti-israf' },
-    { day: 10, date: '15 Okt', score: 79, selfSufficiency: 69, savingsRp: 17600, note: 'Evaluasi mingguan pertama' },
-    { day: 11, date: '16 Okt', score: 81, selfSufficiency: 71, savingsRp: 18200, note: 'Beban pompa air digeser ke siang' },
-    { day: 12, date: '17 Okt', score: 83, selfSufficiency: 75, savingsRp: 19100, note: '⚡ Milestone 2: AI Shifting Pemanas Air ke Jam Surya' },
-    { day: 13, date: '18 Okt', score: 82, selfSufficiency: 73, savingsRp: 18800, note: 'Cuaca agak mendung, baterai ESS menutup defisit' },
-    { day: 14, date: '19 Okt', score: 84, selfSufficiency: 76, savingsRp: 19400, note: 'Swasembada siang hari menembus 80%' },
-    { day: 15, date: '20 Okt', score: 85, selfSufficiency: 77, savingsRp: 19800, note: 'Separuh bulan: Hemat Rp 245.000' },
-    { day: 16, date: '21 Okt', score: 84, selfSufficiency: 76, savingsRp: 19500, note: 'Stabilitas beban harian tercapai' },
-    { day: 17, date: '22 Okt', score: 86, selfSufficiency: 79, savingsRp: 20200, note: 'Proteksi vampire drain terpasang penuh' },
-    { day: 18, date: '23 Okt', score: 87, selfSufficiency: 80, savingsRp: 20600, note: 'Hari Jumat berkah: Shalat & doa kebersihan bumi' },
-    { day: 19, date: '24 Okt', score: 88, selfSufficiency: 82, savingsRp: 21000, note: 'Efisiensi inverter mencapai 97.6%' },
-    { day: 20, date: '25 Okt', score: 90, selfSufficiency: 85, savingsRp: 21900, note: '🚗 Milestone 3: Pengisian EV 100% Surya Siang Hari' },
-    { day: 21, date: '26 Okt', score: 89, selfSufficiency: 83, savingsRp: 21500, note: 'Nir-polusi: Tanpa impor PLN di siang terik' },
-    { day: 22, date: '27 Okt', score: 91, selfSufficiency: 86, savingsRp: 22200, note: 'Penghematan menembus target harian Rp 22rb' },
-    { day: 23, date: '28 Okt', score: 90, selfSufficiency: 85, savingsRp: 22000, note: 'Konsistensi seluruh anggota keluarga' },
-    { day: 24, date: '29 Okt', score: 92, selfSufficiency: 87, savingsRp: 22600, note: 'Siklus baterai ESS terjaga di suhu dingin' },
-    { day: 25, date: '30 Okt', score: 91, selfSufficiency: 86, savingsRp: 22400, note: 'Cadangan darurat 30% selalu terkunci rapi' },
-    { day: 26, date: '31 Okt', score: 93, selfSufficiency: 88, savingsRp: 23100, note: 'Target bulanan Rp 650rb resmi terlampaui' },
-    { day: 27, date: '01 Nov', score: 92, selfSufficiency: 87, savingsRp: 22800, note: 'Awal bulan baru dengan kebiasaan istiqomah' },
-    { day: 28, date: '02 Nov', score: 94, selfSufficiency: 89, savingsRp: 23500, note: '🛡️ Milestone 4: Enkripsi Telemetri & Zero Israf' },
-    { day: 29, date: '03 Nov', score: 93, selfSufficiency: 88, savingsRp: 23200, note: 'Mitigasi beban puncak 100% mandiri baterai' },
-    { day: 30, date: '04 Nov', score: 94, selfSufficiency: 90, savingsRp: currentDailySavingsRp, note: 'Puncak Gaya Hidup Lestari Islami (Hari Ini)' },
-  ];
+  const rawHistoryData = build30DayEfficiencyHistory(currentDailySavingsRp);
 
   // Aggregated 30-day stats
   const initialScore = rawHistoryData[0].score;

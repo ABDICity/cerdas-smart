@@ -8,13 +8,21 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Sparkles,
+  FileDown,
 } from 'lucide-react';
 import { HomeTelemetry, SolarTelemetry } from '../types';
+import { PersistedConsumptionDay } from '../utils/offlineStorage';
+import {
+  buildMonthlyComparisonSummary,
+  generateMonthlySummaryPdf,
+} from '../utils/monthlyPdfReport';
+import { soundFx } from '../utils/soundEffects';
 
 interface MonthlySummaryReportD3Props {
   home: HomeTelemetry;
   solar: SolarTelemetry;
   selectedTariff: number;
+  recent7Days?: PersistedConsumptionDay[];
 }
 
 interface WeeklyComparisonPoint {
@@ -30,101 +38,49 @@ export const MonthlySummaryReportD3: React.FC<MonthlySummaryReportD3Props> = ({
   home,
   solar,
   selectedTariff,
+  recent7Days = [],
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [metricMode, setMetricMode] = useState<'rupiah' | 'kwh'>('rupiah');
   const [hoveredPeriod, setHoveredPeriod] = useState<WeeklyComparisonPoint | null>(null);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
 
-  const tariffFactor = selectedTariff / 1444.7;
+  const summaryBundle = useMemo(
+    () => buildMonthlyComparisonSummary(home, solar, selectedTariff),
+    [home, solar, selectedTariff]
+  );
 
-  // Build comparison dataset: Previous Month vs Current Month (with real-time telemetry pacing)
-  const comparisonData: WeeklyComparisonPoint[] = useMemo(() => {
-    const liveWeeklySolarBoost = Math.max(8, solar.dailySolarYieldKwh * 7 * 0.92);
-    const liveWeeklySavingsBoost = Math.max(
-      75000,
-      Math.round(home.dailySavingsRp * 7 * tariffFactor)
-    );
+  const comparisonData = summaryBundle.weeklyComparison;
+  const summaryStats = summaryBundle;
 
-    return [
-      {
-        period: 'Minggu 1',
-        prevMonthKwh: 82.4,
-        currMonthKwh: Number((liveWeeklySolarBoost * 0.96).toFixed(1)),
-        prevMonthRp: Math.round(134500 * tariffFactor),
-        currMonthRp: Math.round(liveWeeklySavingsBoost * 0.97),
-        isProjectedWeek: false,
-      },
-      {
-        period: 'Minggu 2',
-        prevMonthKwh: 86.1,
-        currMonthKwh: Number((liveWeeklySolarBoost * 1.03).toFixed(1)),
-        prevMonthRp: Math.round(142000 * tariffFactor),
-        currMonthRp: Math.round(liveWeeklySavingsBoost * 1.04),
-        isProjectedWeek: true,
-      },
-      {
-        period: 'Minggu 3',
-        prevMonthKwh: 89.5,
-        currMonthKwh: Number((liveWeeklySolarBoost * 1.08).toFixed(1)),
-        prevMonthRp: Math.round(148200 * tariffFactor),
-        currMonthRp: Math.round(liveWeeklySavingsBoost * 1.09),
-        isProjectedWeek: true,
-      },
-      {
-        period: 'Minggu 4',
-        prevMonthKwh: 94.0,
-        currMonthKwh: Number((liveWeeklySolarBoost * 1.12).toFixed(1)),
-        prevMonthRp: Math.round(156800 * tariffFactor),
-        currMonthRp: Math.round(liveWeeklySavingsBoost * 1.13),
-        isProjectedWeek: true,
-      },
-    ];
-  }, [home.dailySavingsRp, solar.dailySolarYieldKwh, tariffFactor]);
-
-  // Monthly totals & End-of-Month Cost Projection
-  const summaryStats = useMemo(() => {
-    const prevTotalKwh = comparisonData.reduce((acc, d) => acc + d.prevMonthKwh, 0);
-    const currTotalKwh = comparisonData.reduce((acc, d) => acc + d.currMonthKwh, 0);
-    const prevTotalRp = comparisonData.reduce((acc, d) => acc + d.prevMonthRp, 0);
-    const currTotalRp = comparisonData.reduce((acc, d) => acc + d.currMonthRp, 0);
-
-    const kwhGrowthPct = (((currTotalKwh - prevTotalKwh) / prevTotalKwh) * 100).toFixed(1);
-    const rpGrowthPct = (((currTotalRp - prevTotalRp) / prevTotalRp) * 100).toFixed(1);
-
-    // End-of-month cost projection (31-day month pacing)
-    const daysInMonth = 31;
-    const daysElapsed = 3; // Current date: Dec 3
-    const projectedEndOfMonthBillRp = Math.round(home.dailyCostRp * daysInMonth * tariffFactor);
-    const baselineWithoutSolarBillRp = Math.round(
-      home.dailyCostWithoutSolarRp * daysInMonth * tariffFactor
-    );
-    const prevMonthFinalBillRp = Math.round(198400 * tariffFactor);
-    const costReductionVsBaselinePct = Math.max(
-      0,
-      Math.round(
-        ((baselineWithoutSolarBillRp - projectedEndOfMonthBillRp) /
-          Math.max(1, baselineWithoutSolarBillRp)) *
-          100
-      )
-    );
-    const billDiffVsPrevMonthRp = prevMonthFinalBillRp - projectedEndOfMonthBillRp;
-
-    return {
-      prevTotalKwh: Number(prevTotalKwh.toFixed(1)),
-      currTotalKwh: Number(currTotalKwh.toFixed(1)),
-      prevTotalRp,
-      currTotalRp,
-      kwhGrowthPct,
-      rpGrowthPct,
-      daysInMonth,
-      daysElapsed,
-      projectedEndOfMonthBillRp,
-      baselineWithoutSolarBillRp,
-      prevMonthFinalBillRp,
-      costReductionVsBaselinePct,
-      billDiffVsPrevMonthRp,
-    };
-  }, [comparisonData, home.dailyCostRp, home.dailyCostWithoutSolarRp, tariffFactor]);
+  const handleExportMonthlyPdf = () => {
+    const fileName = generateMonthlySummaryPdf({
+      periodLabel: 'Desember 2026 (vs November 2026)',
+      selectedTariff,
+      dailyCostRp: home.dailyCostRp,
+      dailyCostWithoutSolarRp: home.dailyCostWithoutSolarRp,
+      dailySavingsRp: home.dailySavingsRp,
+      dailySolarYieldKwh: solar.dailySolarYieldKwh,
+      homeConsumptionWatts: home.homeConsumptionWatts,
+      peakPowerLimitWatts: home.peakPowerLimitWatts,
+      prevTotalKwh: summaryStats.prevTotalKwh,
+      currTotalKwh: summaryStats.currTotalKwh,
+      prevTotalRp: summaryStats.prevTotalRp,
+      currTotalRp: summaryStats.currTotalRp,
+      kwhGrowthPct: summaryStats.kwhGrowthPct,
+      rpGrowthPct: summaryStats.rpGrowthPct,
+      projectedEndOfMonthBillRp: summaryStats.projectedEndOfMonthBillRp,
+      baselineWithoutSolarBillRp: summaryStats.baselineWithoutSolarBillRp,
+      prevMonthFinalBillRp: summaryStats.prevMonthFinalBillRp,
+      co2AvoidedMonthlyKg: summaryStats.co2AvoidedMonthlyKg,
+      treesEquivalent: summaryStats.treesEquivalent,
+      weeklyComparison: comparisonData,
+      recent7Days,
+    });
+    soundFx.playSuccessChime();
+    setPdfNotice(`Laporan bulanan ringkas diunduh (${fileName}).`);
+    setTimeout(() => setPdfNotice(null), 4000);
+  };
 
   // Render D3 Grouped Bar Chart
   useEffect(() => {
@@ -298,30 +254,49 @@ export const MonthlySummaryReportD3: React.FC<MonthlySummaryReportD3Props> = ({
           </div>
         </div>
 
-        {/* Metric Toggle */}
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start md:self-center">
+        {/* Metric Toggle + Export PDF Button */}
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-center">
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button
+              onClick={() => setMetricMode('rupiah')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                metricMode === 'rupiah'
+                  ? 'bg-white text-emerald-800 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Penghematan (Rupiah)
+            </button>
+            <button
+              onClick={() => setMetricMode('kwh')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                metricMode === 'kwh'
+                  ? 'bg-white text-teal-800 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Energi Dihemat (kWh)
+            </button>
+          </div>
+
           <button
-            onClick={() => setMetricMode('rupiah')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-              metricMode === 'rupiah'
-                ? 'bg-white text-emerald-800 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            type="button"
+            onClick={handleExportMonthlyPdf}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
+            title="Unduh dokumentasi laporan ringkasan bulanan dalam format PDF"
           >
-            Penghematan (Rupiah)
-          </button>
-          <button
-            onClick={() => setMetricMode('kwh')}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-              metricMode === 'kwh'
-                ? 'bg-white text-teal-800 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Energi Dihemat (kWh)
+            <FileDown className="w-3.5 h-3.5 text-amber-300" />
+            <span>Ekspor PDF Ringkas</span>
           </button>
         </div>
       </div>
+
+      {pdfNotice && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+          <span>{pdfNotice}</span>
+        </div>
+      )}
 
       {/* Main Split: D3 Bar Chart + End-of-Month Projection Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">

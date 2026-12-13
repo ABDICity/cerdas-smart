@@ -37,6 +37,7 @@ import {
   WeeklyReportData,
   AiRecommendation,
   MonthlySavingsTarget,
+  WhatsAppAlertConfig,
 } from './types';
 import { Header } from './components/Header';
 import { OverconsumptionAlertBanner } from './components/OverconsumptionAlertBanner';
@@ -56,6 +57,7 @@ import { SolarForecast24hCard } from './components/SolarForecast24hCard';
 import { PeakHoursAnalysisCard } from './components/PeakHoursAnalysisCard';
 import { SolarMaintenanceWeatherCard } from './components/SolarMaintenanceWeatherCard';
 import { RoomEnergy3DMap } from './components/RoomEnergy3DMap';
+import { SdgsContributionCard } from './components/SdgsContributionCard';
 import { soundFx } from './utils/soundEffects';
 import {
   STORAGE_KEYS,
@@ -64,7 +66,18 @@ import {
   writeOfflineJson,
   saveOfflineMeta,
   clearAllOfflineData,
+  isValidIndonesianWhatsApp,
+  formatIndonesianWhatsAppDisplay,
 } from './utils/offlineStorage';
+
+const DEFAULT_WHATSAPP_CONFIG: WhatsAppAlertConfig = {
+  enabled: false,
+  phoneNumber: '',
+  notifyOnOverconsumption: true,
+  notifyOnDeviceAnomaly: true,
+  wattThreshold: 3500,
+  lastDispatch: null,
+};
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
@@ -96,11 +109,15 @@ export default function App() {
   const [monthlyTarget, setMonthlyTarget] = useState<MonthlySavingsTarget>(() =>
     readOfflineJson<MonthlySavingsTarget>(STORAGE_KEYS.MONTHLY_TARGET, INITIAL_MONTHLY_TARGET)
   );
+  const [whatsappConfig, setWhatsappConfig] = useState<WhatsAppAlertConfig>(() =>
+    readOfflineJson<WhatsAppAlertConfig>(STORAGE_KEYS.WHATSAPP_ALERTS, DEFAULT_WHATSAPP_CONFIG)
+  );
 
   // Modals and Drawer
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isAddDeviceOpen, setIsAddDeviceOpen] = useState(false);
   const [isAlertsDrawerOpen, setIsAlertsDrawerOpen] = useState(false);
+  const [defaultExpandWhatsApp, setDefaultExpandWhatsApp] = useState(false);
   const [isSetTargetModalOpen, setIsSetTargetModalOpen] = useState(false);
   const [isAiAutoPilot, setIsAiAutoPilot] = useState<boolean>(
     () => persistedTelemetry?.isAiAutoPilot ?? true
@@ -162,6 +179,10 @@ export default function App() {
     writeOfflineJson(STORAGE_KEYS.MONTHLY_TARGET, monthlyTarget);
   }, [monthlyTarget]);
 
+  useEffect(() => {
+    writeOfflineJson(STORAGE_KEYS.WHATSAPP_ALERTS, whatsappConfig);
+  }, [whatsappConfig]);
+
   // Listen to browser offline/online transitions
   useEffect(() => {
     const handleOffline = () => {
@@ -190,6 +211,7 @@ export default function App() {
     setAlerts(INITIAL_ALERTS);
     setWeeklyReport(INITIAL_WEEKLY_REPORT);
     setMonthlyTarget(INITIAL_MONTHLY_TARGET);
+    setWhatsappConfig(DEFAULT_WHATSAPP_CONFIG);
     setIsAiAutoPilot(true);
     setIsVacationMode(false);
     setPreVacationDevices(null);
@@ -198,8 +220,96 @@ export default function App() {
     showToast('Penyimpanan offline lokal direset ke konfigurasi awal.');
   };
 
+  const dispatchWhatsAppAlertIfEligible = (
+    category: 'overconsumption' | 'anomaly',
+    summaryText: string,
+    overrideConfig?: WhatsAppAlertConfig
+  ): string | null => {
+    const cfg = overrideConfig ?? whatsappConfig;
+    if (!cfg.enabled || !isValidIndonesianWhatsApp(cfg.phoneNumber)) {
+      return null;
+    }
+    if (category === 'overconsumption' && !cfg.notifyOnOverconsumption) {
+      return null;
+    }
+    if (category === 'anomaly' && !cfg.notifyOnDeviceAnomaly) {
+      return null;
+    }
+
+    const recipientNumber = formatIndonesianWhatsAppDisplay(cfg.phoneNumber);
+    const sentAt = new Date().toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }) + ' WIB';
+    const tag =
+      category === 'overconsumption'
+        ? '[PERINGATAN PEMBOROSAN DAYA]'
+        : '[PERINGATAN ANOMALI PERANGKAT]';
+    const message = `${tag}\nUPIC Rumah Cerdas Energi (${sentAt})\n${summaryText}\nSegera buka aplikasi UPIC untuk tindakan efisiensi atau isolasi perangkat.`;
+
+    setWhatsappConfig((prev) => ({
+      ...prev,
+      lastDispatch: {
+        id: `wa-${Date.now()}`,
+        category,
+        recipientNumber,
+        message,
+        sentAt,
+      },
+    }));
+
+    return recipientNumber;
+  };
+
+  const handleSaveWhatsAppConfig = (nextConfig: WhatsAppAlertConfig) => {
+    setWhatsappConfig(nextConfig);
+    soundFx.playSuccessChime();
+    showToast(
+      nextConfig.enabled && nextConfig.phoneNumber
+        ? `Peringatan otomatis WhatsApp aktif untuk ${nextConfig.phoneNumber}.`
+        : 'Pengaturan notifikasi WhatsApp diperbarui.'
+    );
+  };
+
+  const handleSendTestWhatsAppAlert = (phoneOverride?: string) => {
+    const targetNumber = formatIndonesianWhatsAppDisplay(
+      phoneOverride || whatsappConfig.phoneNumber
+    );
+    if (!isValidIndonesianWhatsApp(targetNumber)) {
+      showToast('Masukkan nomor WhatsApp Indonesia yang valid terlebih dahulu.');
+      return;
+    }
+
+    const sentAt =
+      new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }) + ' WIB';
+    const message = `[UJI PERINGATAN OTOMATIS]\nUPIC Rumah Cerdas Energi (${sentAt})\nNomor ini terhubung untuk menerima peringatan otomatis pemborosan daya (> ${whatsappConfig.wattThreshold.toLocaleString('id-ID')} W) & anomali perangkat.`;
+
+    setWhatsappConfig((prev) => ({
+      ...prev,
+      enabled: true,
+      phoneNumber: targetNumber,
+      lastDispatch: {
+        id: `wa-test-${Date.now()}`,
+        category: 'test',
+        recipientNumber: targetNumber,
+        message,
+        sentAt,
+      },
+    }));
+
+    soundFx.playSuccessChime();
+    showToast(`Uji peringatan WhatsApp terkirim ke ${targetNumber}.`);
+  };
+
   // Recalculate total home consumption and grid flow whenever devices change
-  const recalculateEnergySystem = (updatedDevices: SmartDevice[], currentSolarWatts = solar.solarGenerationWatts) => {
+  const recalculateEnergySystem = (
+    updatedDevices: SmartDevice[],
+    currentSolarWatts = solar.solarGenerationWatts,
+    skipWhatsAppDispatch = false
+  ) => {
     const activeLoad = updatedDevices
       .filter((d) => d.isOn)
       .reduce((acc, d) => acc + d.currentWatts, 0);
@@ -230,6 +340,9 @@ export default function App() {
     }
 
     const isOver = activeLoad > home.peakPowerLimitWatts;
+    const crossedWhatsAppThreshold =
+      activeLoad >= whatsappConfig.wattThreshold &&
+      home.homeConsumptionWatts < whatsappConfig.wattThreshold;
 
     setHome((prev) => {
       const dailyKwh = (activeLoad * 8) / 1000;
@@ -259,6 +372,18 @@ export default function App() {
     // Trigger audio chime if newly exceeding limit
     if (isOver && !home.isOverconsumption) {
       soundFx.playWarningAlert();
+    }
+
+    if (!skipWhatsAppDispatch && crossedWhatsAppThreshold) {
+      const waTarget = dispatchWhatsAppAlertIfEligible(
+        'overconsumption',
+        `Beban rumah mencapai ${activeLoad.toLocaleString('id-ID')} W (melebihi ambang batas ${whatsappConfig.wattThreshold.toLocaleString('id-ID')} W).`
+      );
+      if (waTarget) {
+        showToast(
+          `Pemborosan daya ${activeLoad.toLocaleString('id-ID')} W terdeteksi! Peringatan WhatsApp otomatis dikirim ke ${waTarget}.`
+        );
+      }
     }
   };
 
@@ -293,8 +418,12 @@ export default function App() {
         return d;
       });
       setDevices(updated);
-      recalculateEnergySystem(updated, 1500);
+      recalculateEnergySystem(updated, 1500, true);
       soundFx.playWarningAlert();
+
+      const totalOverloadWatts = updated
+        .filter((d) => d.isOn)
+        .reduce((acc, d) => acc + d.currentWatts, 0);
 
       // Push real-time alert to alerts list
       const newAlert: NotificationAlert = {
@@ -308,7 +437,16 @@ export default function App() {
         actionLabel: 'Pangkas Beban Sekarang',
       };
       setAlerts((prev) => [newAlert, ...prev]);
-      showToast('Simulasi Beban Berlebih diaktifkan! Peringatan konsumsi listrik berlebih muncul.');
+
+      const waTarget = dispatchWhatsAppAlertIfEligible(
+        'overconsumption',
+        `Beban puncak terlampaui (${totalOverloadWatts.toLocaleString('id-ID')} W > batas ${whatsappConfig.wattThreshold.toLocaleString('id-ID')} W). EV Wallbox, Water Heater, dan AC aktif bersamaan.`
+      );
+      showToast(
+        waTarget
+          ? `Simulasi Beban Berlebih aktif! Peringatan WhatsApp otomatis dikirim ke ${waTarget}.`
+          : 'Simulasi Beban Berlebih diaktifkan! Peringatan konsumsi listrik berlebih muncul.'
+      );
     } else if (scenario === 'night_eco') {
       setSolar((prev) => ({ ...prev, solarGenerationWatts: 0 }));
       const updated = devices.map((d) => {
@@ -373,9 +511,30 @@ export default function App() {
       return d;
     });
     setDevices(updated);
-    recalculateEnergySystem(updated);
+    recalculateEnergySystem(updated, solar.solarGenerationWatts, true);
     soundFx.playWarningAlert();
-    showToast(`Anomali terdeteksi di ${roomName} (1.480 W)! Periksa blok merah pada Peta Energi 3D.`);
+
+    const anomalyAlert: NotificationAlert = {
+      id: `alt-room-anom-${Date.now()}`,
+      timestamp: 'Baru saja',
+      type: 'suspicious',
+      severity: 'critical',
+      title: `Anomali Daya Ruangan: ${roomName}`,
+      message: `Tarikan daya tidak wajar terdeteksi di area ${roomName} (1.480 W per perangkat).`,
+      isRead: false,
+      actionLabel: 'Lihat Analisis Keamanan',
+    };
+    setAlerts((prev) => [anomalyAlert, ...prev]);
+
+    const waTarget = dispatchWhatsAppAlertIfEligible(
+      'anomaly',
+      `Anomali lonjakan daya perangkat (1.480 W) terdeteksi di ruangan ${roomName}.`
+    );
+    showToast(
+      waTarget
+        ? `Anomali terdeteksi di ${roomName} (1.480 W)! Peringatan WhatsApp otomatis dikirim ke ${waTarget}.`
+        : `Anomali terdeteksi di ${roomName} (1.480 W)! Periksa blok merah pada Peta Energi 3D.`
+    );
   };
 
   const handleResetRoomAnomaly = () => {
@@ -488,7 +647,15 @@ export default function App() {
     };
     setAlerts((prev) => [newAlert, ...prev]);
     setActiveTab('security');
-    showToast('Peringatan Keamanan Real-Time! Intrusi disimulasikan & sistem otomatis melakukan karantina.');
+    const waTarget = dispatchWhatsAppAlertIfEligible(
+      'anomaly',
+      'Aktivitas mencurigakan: Percobaan intrusi sensor Port 8080 tanpa handshake AES-256-GCM. Port telah dikarantina.'
+    );
+    showToast(
+      waTarget
+        ? `Peringatan Keamanan! Sistem mengkarantina intrusi & mengirim peringatan WhatsApp ke ${waTarget}.`
+        : 'Peringatan Keamanan Real-Time! Intrusi disimulasikan & sistem otomatis melakukan karantina.'
+    );
   };
 
   const handleApplyAiRecommendation = (rec: AiRecommendation) => {
@@ -543,7 +710,10 @@ export default function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         alerts={alerts}
-        onOpenAlerts={() => setIsAlertsDrawerOpen(true)}
+        onOpenAlerts={() => {
+          setDefaultExpandWhatsApp(false);
+          setIsAlertsDrawerOpen(true);
+        }}
         isOverconsumption={home.isOverconsumption}
         onOpenReportModal={() => setIsReportModalOpen(true)}
       />
@@ -653,6 +823,15 @@ export default function App() {
               onToggleDevice={handleToggleDevice}
               onSimulateRoomAnomaly={handleSimulateRoomAnomaly}
               onResetAnomaly={handleResetRoomAnomaly}
+            />
+
+            {/* Interactive SDGs Contribution Card (SDG 7, 11, 13) */}
+            <SdgsContributionCard
+              solar={solar}
+              home={home}
+              battery={battery}
+              devices={devices}
+              onNavigateTab={(tabId) => setActiveTab(tabId)}
             />
 
             {/* Quick Dual Cards: AI Advisor Teaser & Cost Summary */}
@@ -790,6 +969,7 @@ export default function App() {
           <CostSavingsAnalytics
             home={home}
             solar={solar}
+            devices={devices}
             deviceCount={devices.length}
             onResetOfflineData={handleResetOfflineData}
           />
@@ -823,6 +1003,7 @@ export default function App() {
             <CostSavingsAnalytics
               home={home}
               solar={solar}
+              devices={devices}
               deviceCount={devices.length}
               onResetOfflineData={handleResetOfflineData}
             />
@@ -833,6 +1014,11 @@ export default function App() {
         {activeTab === 'security' && (
           <SecurityEncryptionCenter
             onTriggerSuspiciousTest={handleTriggerSuspiciousTest}
+            whatsappConfig={whatsappConfig}
+            onOpenWhatsAppSettings={() => {
+              setDefaultExpandWhatsApp(true);
+              setIsAlertsDrawerOpen(true);
+            }}
           />
         )}
       </main>
@@ -879,10 +1065,17 @@ export default function App() {
 
       <NotificationDrawer
         isOpen={isAlertsDrawerOpen}
-        onClose={() => setIsAlertsDrawerOpen(false)}
+        onClose={() => {
+          setIsAlertsDrawerOpen(false);
+          setDefaultExpandWhatsApp(false);
+        }}
         alerts={alerts}
         onMarkAllAsRead={handleMarkAllAlertsAsRead}
         onActionClick={handleAlertActionClick}
+        whatsappConfig={whatsappConfig}
+        onSaveWhatsAppConfig={handleSaveWhatsAppConfig}
+        onSendTestWhatsAppAlert={handleSendTestWhatsAppAlert}
+        defaultExpandWhatsApp={defaultExpandWhatsApp}
       />
 
       <SetMonthlyTargetModal
